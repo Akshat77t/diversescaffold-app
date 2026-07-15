@@ -360,7 +360,7 @@ function WritingScreen({ participantId, sessionNumber, onComplete }) {
   }, [participantId, sessionNumber]);
 
   async function submitDraft() {
-    if (countWords(draft) < 50) return setError('Please write at least 50 words.');
+    if (countWords(draft) < 100) return setError('Please write at least 100 words.');
     setError(''); setBusy(true);
     try {
       const res = await fetch('/api/feedback', {
@@ -383,7 +383,7 @@ function WritingScreen({ participantId, sessionNumber, onComplete }) {
 
   async function submitFinal() {
     if (!rating) return setError('Please rate how well this piece reflects your creative voice.');
-    if (countWords(revision) < 50) return setError('Please write at least 50 words in your revision.');
+   if (countWords(revision) < 100) return setError('Please write at least 100 words in your revision.');
     setError(''); setBusy(true);
     try {
       const res = await fetch('/api/submit', {
@@ -418,7 +418,7 @@ function WritingScreen({ participantId, sessionNumber, onComplete }) {
       {phase === 'draft' && (
         <>
           <h1>Write your opening paragraph</h1>
-          <p>Aim for around 200 words. No AI is involved at this stage.</p>
+          <p>Aim for around 200 words. Write this yourself — do not use any AI assistance at this stage. The AI feedback comes in the next step.</p>
           <div className="field">
             <textarea rows={10} value={draft} onChange={e => setDraft(e.target.value)} placeholder="Begin your story here..." />
             <div className="word-count">{countWords(draft)} words</div>
@@ -436,6 +436,7 @@ function WritingScreen({ participantId, sessionNumber, onComplete }) {
           <p>Read the feedback, then revise your paragraph below.</p>
           <div className="feedback-box">{feedbackText}</div>
           <h2>Your revision</h2>
+          <p style={{ fontSize: '14px', color: '#555' }}>Revise based on the feedback. Try to keep roughly the same length as your draft — you are refining, not rewriting.</p>
           <div className="field">
             <textarea rows={10} value={revision} onChange={e => setRevision(e.target.value)} />
             <div className="word-count">{countWords(revision)} words</div>
@@ -472,7 +473,7 @@ function ThankYouScreen({ sessionNumber }) {
         <div className="card">
           <p>You have completed session 1. Please come back in <strong>at least 7 days</strong> to complete session 2.</p>
           <p>Use the same link to return. The app will recognise you automatically.</p>
-          <p style={{ marginBottom: 0, color: '#777', fontSize: '14px' }}>Your progress is saved. Do not clear your browser data before returning.</p>
+          <p style={{ marginBottom: 0, color: '#777', fontSize: '14px' }}>Your progress is saved in this browser. Return using the same browser and device — do not clear your browser data before coming back.</p>
         </div>
       </div>
     );
