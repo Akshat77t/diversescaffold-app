@@ -464,16 +464,33 @@ function WritingScreen({ participantId, sessionNumber, onComplete }) {
   );
 }
 
-function ThankYouScreen({ sessionNumber }) {
+function ThankYouScreen({ sessionNumber, resumeToken }) {
   if (sessionNumber === 1) {
+    const resumeUrl = resumeToken && typeof window !== 'undefined'
+      ? `${window.location.origin}/?p=${resumeToken}`
+      : '';
     return (
       <div className="container">
         <div className="step-indicator">Session 1 complete</div>
         <h1>Thank you!</h1>
         <div className="card">
           <p>You have completed session 1. Please come back in <strong>at least 7 days</strong> to complete session 2.</p>
-          <p>Use the same link to return. The app will recognise you automatically.</p>
-          <p style={{ marginBottom: 0, color: '#777', fontSize: '14px' }}>Your progress is saved in this browser. Return using the same browser and device — do not clear your browser data before coming back.</p>
+          {resumeUrl ? (
+            <>
+              <p><strong>Save this personal link and use it to return for session 2:</strong></p>
+              <p style={{
+                wordBreak: 'break-all', fontFamily: 'monospace', fontSize: '14px',
+                background: '#f8f7f4', border: '1px solid #e0ddd8', borderRadius: '6px', padding: '12px',
+              }}>
+                <a href={resumeUrl}>{resumeUrl}</a>
+              </p>
+              <p style={{ marginBottom: 0, color: '#777', fontSize: '14px' }}>
+                Bookmark this link or email it to yourself. It works on any device or browser — it is how we recognise you when you return.
+              </p>
+            </>
+          ) : (
+            <p>Use the same link to return. The app will recognise you automatically.</p>
+          )}
         </div>
       </div>
     );
@@ -494,11 +511,17 @@ export default function Home() {
   const [screen, setScreen] = useState('loading');
   const [participantId, setParticipantId] = useState(null);
   const [profileText, setProfileText] = useState('');
+  const [resumeToken, setResumeToken] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
     async function init() {
       try {
+        // A personal resume token may ride in the URL (?p=<token>). It lets a
+        // participant returning on a new browser/device be re-bound to their
+        // original record instead of restarting the study.
+        const resumeCode = new URLSearchParams(window.location.search).get('p') || undefined;
+
         let session = (await supabase.auth.getSession()).data.session;
         if (!session) {
           const { data, error: signInErr } = await supabase.auth.signInAnonymously();
@@ -508,11 +531,21 @@ export default function Home() {
         const res = await fetch('/api/enroll', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ accessToken: session.access_token }),
+          body: JSON.stringify({ accessToken: session.access_token, resumeCode }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
         setParticipantId(data.participantId);
+        if (data.resumeToken) {
+          setResumeToken(data.resumeToken);
+          // Stamp the token into the address bar so bookmarking this page (or
+          // reopening it) always carries the participant's identity.
+          const url = new URL(window.location.href);
+          if (url.searchParams.get('p') !== data.resumeToken) {
+            url.searchParams.set('p', data.resumeToken);
+            window.history.replaceState({}, '', url.toString());
+          }
+        }
         if (data.resumed) {
           await resumeFlow(data.participantId);
         } else {
@@ -574,7 +607,7 @@ export default function Home() {
   if (screen === 'synthesis') return <SynthesisScreen participantId={participantId} onComplete={text => { setProfileText(text); setScreen('verification'); }} />;
   if (screen === 'verification') return <VerificationScreen participantId={participantId} initialProfileText={profileText} onComplete={() => setScreen('session1')} />;
   if (screen === 'session1') return <WritingScreen participantId={participantId} sessionNumber={1} onComplete={() => setScreen('between')} />;
-  if (screen === 'between') return <ThankYouScreen sessionNumber={1} />;
+  if (screen === 'between') return <ThankYouScreen sessionNumber={1} resumeToken={resumeToken} />;
   if (screen === 'session2') return <WritingScreen participantId={participantId} sessionNumber={2} onComplete={() => setScreen('done')} />;
   if (screen === 'done') return <ThankYouScreen sessionNumber={2} />;
   return null;
